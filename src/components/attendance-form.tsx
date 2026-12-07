@@ -33,7 +33,10 @@ interface Props {
   groupId: string
   sessionDate: string
   volunteerId: string
+  isAdmin: boolean // 管理员修改时保留原记录人(不把志愿者的出勤统计改到管理员名下)
 }
+
+const EMPTY_ROW: RowState = { contribution: null, notes: '' }
 
 const RUBRIC: {
   score: number
@@ -74,7 +77,14 @@ const RUBRIC: {
   },
 ]
 
-export function AttendanceForm({ students, existing, groupId, sessionDate, volunteerId }: Props) {
+export function AttendanceForm({
+  students,
+  existing,
+  groupId,
+  sessionDate,
+  volunteerId,
+  isAdmin,
+}: Props) {
   const save = useSaveAttendance()
 
   // useState 初始化器从已有记录构建表单；父组件用 key={groupId:date} 控制重挂载。
@@ -88,22 +98,29 @@ export function AttendanceForm({ students, existing, groupId, sessionDate, volun
   })
 
   // 自动保存:改动后防抖 ~1.2s 触发 upsert。rowsRef 始终保存最新值,供保存时读取。
+  // 只保存「改动过的学员」(dirtyIds):不会用本页的旧值覆盖别人刚录的其他学员,
+  // 也不会把整组的记录人(volunteer_id → Sessions attended)改成最后保存的人。
   const rowsRef = useRef(rows)
   const timerRef = useRef<number | null>(null)
-  const dirtyRef = useRef(false)
+  const dirtyIds = useRef<Set<string>>(new Set())
+  const inFlight = useRef(false) // 保存串行:同一时刻只发一个请求,避免旧快照晚到覆盖新值
+  const persistRef = useRef<() => Promise<void>>(async () => {}) // 定时器总是调用最新的 persist
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
 
+  // 原记录人:管理员修改时沿用(志愿者只能写自己,由 RLS 保证)
+  const recorderOf = useRef(new Map(existing.map((e) => [e.student_id, e.volunteer_id])))
+
   const buildPayload = useCallback(
-    (): AttendanceUpsert[] =>
-      students.map((s) => ({
+    (ids: string[]): AttendanceUpsert[] =>
+      ids.map((id) => ({
         group_id: groupId,
-        student_id: s.id,
-        volunteer_id: volunteerId,
+        student_id: id,
+        volunteer_id: (isAdmin && recorderOf.current.get(id)) || volunteerId,
         session_date: sessionDate,
-        contribution: rowsRef.current[s.id]?.contribution ?? null,
-        notes: rowsRef.current[s.id]?.notes ?? '',
+        contribution: rowsRef.current[id]?.contribution ?? null,
+        notes: rowsRef.current[id]?.notes ?? '',
       })),
-    [students, groupId, volunteerId, sessionDate],
+    [groupId, volunteerId, sessionDate, isAdmin],
   )
 
   const persist = useCallback(async () => {
@@ -111,33 +128,52 @@ export function AttendanceForm({ students, existing, groupId, sessionDate, volun
       window.clearTimeout(timerRef.current)
       timerRef.current = null
     }
+    if (inFlight.current || dirtyIds.current.size === 0) return
+    const ids = [...dirtyIds.current]
+    dirtyIds.current.clear() // 请求途中再改的学员会重新进入 dirtyIds,下一轮再存
+    inFlight.current = true
     setStatus('saving')
+    let ok = false
     try {
-      await save.mutateAsync(buildPayload())
-      dirtyRef.current = false
-      setStatus('saved')
+      await save.mutateAsync(buildPayload(ids))
+      ok = true
+      for (const id of ids) if (!recorderOf.current.has(id)) recorderOf.current.set(id, volunteerId)
+      setStatus(dirtyIds.current.size > 0 ? 'saving' : 'saved')
     } catch (e) {
-      dirtyRef.current = true
+      // 失败不自动重试(避免同一个错误反复弹出);下次编辑或点「Save now」时再存
+      for (const id of ids) dirtyIds.current.add(id)
       setStatus('error')
       toast.error(`Couldn't save: ${(e as Error).message}`)
+    } finally {
+      inFlight.current = false
     }
-  }, [save, buildPayload])
+    // 保存成功,且保存期间又有改动 → 接着存(不等下一次输入)
+    if (ok && dirtyIds.current.size > 0 && !timerRef.current) {
+      timerRef.current = window.setTimeout(() => void persistRef.current(), 300)
+    }
+  }, [save, buildPayload, volunteerId])
+
+  useEffect(() => {
+    persistRef.current = persist
+  }, [persist])
 
   function update(studentId: string, patch: Partial<RowState>) {
-    const next = { ...rowsRef.current, [studentId]: { ...rowsRef.current[studentId], ...patch } }
+    const cur = rowsRef.current[studentId] ?? EMPTY_ROW
+    const next = { ...rowsRef.current, [studentId]: { ...cur, ...patch } }
     rowsRef.current = next
     setRows(next)
-    dirtyRef.current = true
+    dirtyIds.current.add(studentId)
     setStatus('saving')
     if (timerRef.current) window.clearTimeout(timerRef.current)
-    timerRef.current = window.setTimeout(() => void persist(), 1200)
+    timerRef.current = window.setTimeout(() => void persistRef.current(), 1200)
   }
 
   // 卸载时:清定时器;若仍有未保存改动,做一次「尽力」补存(离开页面也不丢)。
   useEffect(() => {
+    const dirty = dirtyIds.current // 同一个 Set(只增删、从不替换)
     return () => {
       if (timerRef.current) window.clearTimeout(timerRef.current)
-      if (dirtyRef.current) save.mutate(buildPayload())
+      if (dirty.size > 0) save.mutate(buildPayload([...dirty]))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -177,7 +213,7 @@ export function AttendanceForm({ students, existing, groupId, sessionDate, volun
           </TableHeader>
           <TableBody>
             {students.map((s) => {
-              const r = rows[s.id]
+              const r = rows[s.id] ?? EMPTY_ROW // 名单在挂载后变长(新学员)时不崩溃
               return (
                 <TableRow key={s.id}>
                   <TableCell className="font-medium">{s.full_name}</TableCell>
@@ -224,7 +260,14 @@ export function AttendanceForm({ students, existing, groupId, sessionDate, volun
             <span className="text-destructive">Couldn’t save — try “Save now”</span>
           )}
         </span>
-        <Button variant="secondary" onClick={() => void persist()} disabled={save.isPending}>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            // 「Save now」也重试上次失败的改动
+            if (status === 'error' || dirtyIds.current.size > 0) void persist()
+          }}
+          disabled={save.isPending}
+        >
           {save.isPending ? 'Saving…' : 'Save now'}
         </Button>
       </div>

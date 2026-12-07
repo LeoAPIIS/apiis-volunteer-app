@@ -197,6 +197,13 @@ export function StudentsReport({ classFilter }: { classFilter: string }) {
         </p>
       ) : reportQ.isLoading ? (
         <Spinner />
+      ) : reportQ.isError ? (
+        <div className="flex flex-col items-start gap-2 rounded-md border border-dashed p-4 text-sm">
+          <p className="text-destructive">Couldn&apos;t load this report.</p>
+          <Button variant="outline" size="sm" onClick={() => void reportQ.refetch()}>
+            Try again
+          </Button>
+        </div>
       ) : !report || report.students.length === 0 ? (
         <p className="text-muted-foreground text-sm">No students in this class yet.</p>
       ) : (

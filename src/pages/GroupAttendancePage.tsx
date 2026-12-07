@@ -14,6 +14,7 @@ import {
 import { todaySG } from '@/lib/date'
 import { AttendanceForm } from '@/components/attendance-form'
 import { FullPageSpinner } from '@/components/full-page-spinner'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -123,7 +124,22 @@ export function GroupAttendancePage() {
         )}
       </div>
 
-      {students.length === 0 ? (
+      {studentsQ.isError || attendanceQ.isError ? (
+        // 加载失败时不显示空表(否则一编辑就会把已有分数覆盖成空)
+        <div className="flex flex-col items-start gap-2 rounded-md border border-dashed p-4 text-sm">
+          <p className="text-destructive">Couldn&apos;t load this group&apos;s attendance. Nothing was changed.</p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void studentsQ.refetch()
+              void attendanceQ.refetch()
+            }}
+          >
+            Try again
+          </Button>
+        </div>
+      ) : students.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           No students found for this group, or you may not have access.
         </p>
@@ -137,6 +153,7 @@ export function GroupAttendancePage() {
           groupId={groupId as string}
           sessionDate={sessionDate}
           volunteerId={user?.id ?? ''}
+          isAdmin={profile?.role === 'admin' || profile?.role === 'super_admin'}
         />
       )}
     </div>

@@ -39,6 +39,8 @@ export function GroupAssignmentCard({
   const unassign = useUnassign()
   const setMark = useSetGroupCheckMark()
   const [selected, setSelected] = useState('')
+  // 下拉(约 300 人)只在点「Assign…」后才挂载:345 张卡同时渲染全部选项会让页面明显卡顿
+  const [picking, setPicking] = useState(false)
 
   const groupAssignments = assignments.filter((a) => a.group_id === group.id)
   const assignedIds = new Set(groupAssignments.map((a) => a.volunteer_id))
@@ -51,6 +53,7 @@ export function GroupAssignmentCard({
     try {
       await assign.mutateAsync({ groupId: group.id, volunteerId: selected })
       setSelected('')
+      setPicking(false)
       toast.success('Volunteer assigned')
     } catch (e) {
       toast.error(`Failed: ${(e as Error).message}`)
@@ -112,7 +115,7 @@ export function GroupAssignmentCard({
                     isCoverage
                       ? `Covering (week of ${a.coverage_week})`
                       : isManual
-                        ? 'Assigned by an admin'
+                        ? 'Assigned by an admin — temporary, cleared automatically every Wednesday'
                         : 'From the roster'
                   }
                 >
@@ -132,23 +135,40 @@ export function GroupAssignmentCard({
           )}
         </div>
         {available.length > 0 ? (
-          <div className="flex items-center gap-2">
-            <Select value={selected} onValueChange={setSelected}>
-              <SelectTrigger className="w-[220px]">
-                <SelectValue placeholder="Choose someone" />
-              </SelectTrigger>
-              <SelectContent>
-                {available.map((v) => (
-                  <SelectItem key={v.id} value={v.id}>
-                    {v.full_name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button onClick={() => void onAssign()} disabled={!selected || assign.isPending}>
-              Assign
-            </Button>
-          </div>
+          picking ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Select value={selected} onValueChange={setSelected} defaultOpen>
+                <SelectTrigger className="w-[220px]">
+                  <SelectValue placeholder="Choose someone" />
+                </SelectTrigger>
+                <SelectContent>
+                  {available.map((v) => (
+                    <SelectItem key={v.id} value={v.id}>
+                      {v.full_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button onClick={() => void onAssign()} disabled={!selected || assign.isPending}>
+                Assign
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setPicking(false)
+                  setSelected('')
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <div>
+              <Button variant="outline" size="sm" onClick={() => setPicking(true)}>
+                Assign a volunteer…
+              </Button>
+            </div>
+          )
         ) : (
           <span className="text-muted-foreground text-sm">All volunteers assigned</span>
         )}

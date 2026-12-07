@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { RefreshCw, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
-import { nextWeekMonday } from '@/lib/date'
+import { nextWeekMonday, thisWeekMonday, weekdaySG } from '@/lib/date'
 import {
   useAppSettings,
   useIsSessionWeek,
@@ -59,7 +59,13 @@ function SettingsForm({
 }
 
 export function SchedulingAdmin() {
-  const week = nextWeekMonday()
+  const thisMon = thisWeekMonday()
+  const nextMon = nextWeekMonday()
+  // 周一、周二:本周的周一晚班 / 周二班还没上完,补位最常在这时出问题 → 默认看本周;周三起默认看下周
+  const [week, setWeek] = useState(() => {
+    const dow = weekdaySG()
+    return dow === 1 || dow === 2 ? thisMon : nextMon
+  })
   const settingsQ = useAppSettings()
   const updateSettings = useUpdateAppSettings()
   const runWeekly = useRunWeeklyCheck()
@@ -68,6 +74,7 @@ export function SchedulingAdmin() {
   const coverQ = useWeekCoverage(week)
   const reopen = useReopenCoverage()
   const { data: isSessionWeek } = useIsSessionWeek(week)
+  const { data: nextIsSession } = useIsSessionWeek(nextMon) // 「Run now」总是针对下周
   const { data: nextSession } = useNextSession()
   const isBreak = isSessionWeek === false
 
@@ -89,7 +96,23 @@ export function SchedulingAdmin() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1" role="group" aria-label="Week">
+          <Button
+            size="sm"
+            variant={week === thisMon ? 'default' : 'outline'}
+            onClick={() => setWeek(thisMon)}
+          >
+            This week ({thisMon.slice(5)})
+          </Button>
+          <Button
+            size="sm"
+            variant={week === nextMon ? 'default' : 'outline'}
+            onClick={() => setWeek(nextMon)}
+          >
+            Next week ({nextMon.slice(5)})
+          </Button>
+        </div>
         <Button
           variant="outline"
           size="sm"
@@ -194,10 +217,11 @@ export function SchedulingAdmin() {
             Run coverage summary
           </Button>
           <p className="text-muted-foreground w-full text-xs">
-            {isBreak
-              ? `Next week (${week}) is a term break — a run is skipped.`
-              : `Targets the week of ${week}.`}{' '}
-            Normally these run automatically via pg_cron — availability Thu/Fri, coverage Sat/Sun (by curriculum).
+            {nextIsSession === false
+              ? `Next week (${nextMon}) is a term break — a run is skipped.`
+              : `Targets next week (${nextMon}).`}{' '}
+            Normally these run automatically via pg_cron — availability Thu/Fri (by curriculum), coverage
+            Sat.
           </p>
         </CardContent>
       </Card>
@@ -205,7 +229,7 @@ export function SchedulingAdmin() {
       {isBreak ? (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Next week</CardTitle>
+            <CardTitle className="text-base">Week of {week}</CardTitle>
           </CardHeader>
           <CardContent className="text-muted-foreground text-sm">
             The week of {week} is a term break — no class, so no reminders are sent.

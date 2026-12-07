@@ -112,8 +112,10 @@ export async function fetchReportData(classId?: string): Promise<ReportData> {
     if (rows.length < PAGE) break
   }
 
-  // 被 drop 的学员(group_id 为空)不在上面按组查出的名单里,但历史出勤仍在;
-  // 按出勤记录补回来,组别显示 "Dropped",班级取其最近一条记录所在班。
+  // 不在本班当前名单里、但有本班历史出勤的学员,按出勤记录补回来:
+  //  · 被 drop(group_id 为空)→ 组别显示 "Dropped"
+  //  · 已调到别的班 → 组别显示 "Moved → 8LB Group 3" 这类说明
+  // 班级取其在本数据集中最近一条记录所在班。
   const known = new Set(students.map((s) => s.id))
   const lastClass = new Map<string, { date: string; cls: string }>()
   for (const rec of records) {
@@ -123,19 +125,27 @@ export async function fetchReportData(classId?: string): Promise<ReportData> {
       lastClass.set(rec.student_id, { date: rec.session_date, cls: rec.groups?.cohorts?.name ?? '' })
   }
   const missing = [...lastClass.keys()]
-  for (let i = 0; i < missing.length; i += 200) {
+  for (let i = 0; i < missing.length; i += 100) {
     const { data, error } = await supabase
       .from('students')
-      .select('id, full_name, email')
-      .is('group_id', null)
-      .in('id', missing.slice(i, i + 200))
+      .select('id, full_name, email, groups(name, cohorts(name))')
+      .in('id', missing.slice(i, i + 100))
     if (error) throw error
-    for (const s of data ?? []) {
+    const rows = (data ?? []) as unknown as {
+      id: string
+      full_name: string
+      email: string | null
+      groups: { name: string; cohorts: { name: string } | null } | null
+    }[]
+    for (const s of rows) {
+      const now = s.groups
+        ? `Moved → ${(s.groups.cohorts?.name ?? '').replace(/^MMin\s+/i, '').split(/\s+/)[0]} ${s.groups.name}`
+        : 'Dropped'
       students.push({
         id: s.id,
         full_name: s.full_name,
         email: s.email ?? '',
-        group_name: 'Dropped',
+        group_name: now,
         class_name: lastClass.get(s.id)?.cls ?? '',
       })
     }

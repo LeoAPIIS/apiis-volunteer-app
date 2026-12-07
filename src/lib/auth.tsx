@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import type { Profile, UserRole } from '@/types'
 
@@ -24,6 +24,7 @@ export function roleHome(role: UserRole | null | undefined): string {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient()
   const [session, setSession] = useState<Session | null>(null)
   const [sessionLoading, setSessionLoading] = useState(true)
 
@@ -63,6 +64,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     await supabase.auth.signOut()
+    // 清掉上一位用户的缓存数据(共享电脑上换人登录时,不会先看到前一个人的内容)
+    queryClient.clear()
   }
 
   const value: AuthState = {

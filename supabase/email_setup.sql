@@ -20,6 +20,9 @@ select vault.create_secret('https://your-app.vercel.app', 'app_url', 'App URL us
 --   select name from vault.decrypted_secrets;
 
 -- 配置完成后：
---   * 周末 cron 会自动发邮件（pg_cron_setup.sql 里以 true 调用）。
---   * 想立刻测试发信，可手动：select public.run_weekly_availability_check(true);
---     （注意：会给「所有志愿者邮箱」发信——测试账号是 @apiis.test 假域名，不会真正送达。）
+--   * 每周 cron 会自动发邮件（pg_cron_setup.sql 里以 true 调用）。
+--   * ⚠️ 不要用 run_weekly_availability_check(true) / run_summarize_coverage(true, …) 来「测试」：
+--     它们会给所有被分配的真实志愿者发邮件（几百封）。
+--   * 只想测试 Resend 是否配置好，给自己发一封即可（在 SQL Editor 以 postgres 身份运行）：
+--       select public.app_send_email('you@example.com', 'APIIS test', '<p>It works.</p>');
+--     然后在 Resend 后台 Emails 页看是否送达。

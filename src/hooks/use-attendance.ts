@@ -12,11 +12,14 @@ export interface AttendanceUpsert {
   notes: string
 }
 
-/** 某小组某次课的出勤/评估记录。 */
+/** 某小组某次课的出勤/评估记录。
+ *  gcTime 0:离开页面即丢弃缓存 → 每次打开都从服务器取最新值再初始化表单
+ *  (否则会用几分钟前的旧缓存初始化,别人后来录的分数会被当成空白)。 */
 export function useAttendance(groupId: string | undefined, sessionDate: string) {
   return useQuery({
     queryKey: ['attendance', groupId, sessionDate],
     enabled: !!groupId && !!sessionDate,
+    gcTime: 0,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('attendance_records')

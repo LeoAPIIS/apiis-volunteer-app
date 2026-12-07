@@ -48,12 +48,18 @@ const COLUMN_SYNONYMS: Record<string, string[]> = {
 /**
  * 列映射：若首行是表头，按字段名(含同义词、大小写/BOM 容错)定位各列，
  * 与列顺序/是否含某列无关；否则用调用方给的默认列位作兜底（无表头时）。
- * 返回数据行 body 与按字段取值的 get(row, field)。表头里没有的字段返回空串。
+ * 返回数据行 body 与按字段取值的 get(row, field)。表头里没有的字段返回空串,
+ * 并列在 missing 里(调用方据此拒绝导入);headerWidth = 表头列数(无表头时为 null)。
  */
 export function mapCsvColumns(
   rows: string[][],
   defaults: Record<string, number>,
-): { body: string[][]; get: (row: string[], field: string) => string } {
+): {
+  body: string[][]
+  get: (row: string[], field: string) => string
+  missing: string[]
+  headerWidth: number | null
+} {
   const headerLine = rows.length ? rows[0].join(',').toLowerCase() : ''
   const hasHeader = /\b(name|email|class|group|phone)\b|姓名|班级|组|邮箱|电话/.test(headerLine)
   const idx: Record<string, number> = {}
@@ -72,5 +78,8 @@ export function mapCsvColumns(
     const i = idx[field]
     return i !== undefined && i >= 0 ? (row[i] ?? '') : ''
   }
-  return { body, get }
+  // 有表头时:表头里找不到的字段(调用方据此拒绝导入,避免「整列被当成空白」);以及表头列数
+  const missing = hasHeader ? Object.keys(defaults).filter((f) => idx[f] < 0) : []
+  const headerWidth = hasHeader ? rows[0].length : null
+  return { body, get, missing, headerWidth }
 }

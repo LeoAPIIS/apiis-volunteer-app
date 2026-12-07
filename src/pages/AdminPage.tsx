@@ -45,6 +45,25 @@ function AssignmentsTab({ classFilter }: { classFilter: string }) {
   if (groupsQ.isLoading || usersQ.isLoading || assignmentsQ.isLoading) {
     return <Spinner label="Loading groups & assignments…" />
   }
+  // 加载失败时不要显示成「No volunteers assigned」(会误导管理员重复指派)
+  if (groupsQ.isError || usersQ.isError || assignmentsQ.isError) {
+    return (
+      <div className="flex flex-col items-start gap-2 rounded-md border border-dashed p-4 text-sm">
+        <p className="text-destructive">Couldn&apos;t load groups &amp; assignments.</p>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            void groupsQ.refetch()
+            void usersQ.refetch()
+            void assignmentsQ.refetch()
+          }}
+        >
+          Try again
+        </Button>
+      </div>
+    )
+  }
   const users = usersQ.data ?? []
   const assignments = assignmentsQ.data ?? []
   const marksByGroup = new Map((marksQ.data ?? []).map((m) => [m.group_id, m.status]))

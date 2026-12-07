@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
-import { todaySG } from '@/lib/date'
+import { thisWeekMonday, todaySG } from '@/lib/date'
 import type { AppSettings, Notification } from '@/types'
 
 // ============================== 可用性（按组）==============================
@@ -132,6 +132,8 @@ export function useOpenCoverageRequests() {
         .from('coverage_requests')
         .select('id, week_start_date, status, reason, groups(name, cohorts(name))')
         .eq('status', 'open')
+        // 只显示本周及以后的请求(往周没人认领的不再一直挂在每个人的列表里;服务端也拒绝认领过去的周)
+        .gte('week_start_date', thisWeekMonday())
         .order('week_start_date', { ascending: false })
       if (error) throw error
       return (data ?? []).map((r) => {
