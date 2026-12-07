@@ -10,9 +10,9 @@ function instant(weekMondayISO: string, dayOffset: number, hour: number, minute:
   return Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), hour - TZ, minute)
 }
 
-/** 可用性回复截止：该周周六 22:59（UTC+8）。 */
+/** 「来不了」的回复截止：该周前的周六 12:00（UTC+8）；13:00 起征集补位。与 SQL run_weekly_availability_check 一致。 */
 export function availabilityDeadline(weekMondayISO: string): number {
-  return instant(weekMondayISO, -2, 22, 59)
+  return instant(weekMondayISO, -2, 12, 0)
 }
 
 /**

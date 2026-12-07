@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth, roleHome } from '@/lib/auth'
@@ -20,8 +20,17 @@ function translateAuthError(msg: string): string {
   return msg
 }
 
+/** 登录前想去的站内路径(ProtectedRoute 放在 state 里)。只接受站内路径,不会被带去外站。 */
+function returnPath(state: unknown): string | null {
+  const from = (state as { from?: unknown } | null)?.from
+  return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/login')
+    ? from
+    : null
+}
+
 export function LoginPage() {
   const { loading, session, profile, signIn } = useAuth()
+  const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -30,7 +39,9 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
 
   if (loading) return <FullPageSpinner />
-  if (session && profile) return <Navigate to={roleHome(profile.role)} replace />
+  if (session && profile) {
+    return <Navigate to={returnPath(location.state) ?? roleHome(profile.role)} replace />
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()

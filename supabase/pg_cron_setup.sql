@@ -1,8 +1,8 @@
 -- pg_cron 定时任务（在 Supabase SQL Editor 运行一次；时间为 UTC）
 -- 依赖 20260620110000_per_curriculum_reminders 里的 run_*(boolean, text) 函数。
--- 按课程分天发，摊开每周邮件量（UTC+8 晚 8:00 = UTC 12:00）：
---   周四 MMin 8 可用性(Batch 8 接替已毕业的 MMin 6) · 周五 MMin 7 可用性
---   周六/周日 补位：覆盖全部课程缺口，周六发给 MMin 6 志愿者、周日发给 MMin 7 志愿者（任何人可认领）
+-- (20261207170000 起)发信走 Google,额度够用,不再按课程分天:
+--   周四 20:00 UTC+8 可用性(全部课程一封;来不了才回复,截止周六 12:00)
+--   周六 13:00 UTC+8 补位征集(发给除缺人组原负责人外的所有在读志愿者)
 
 create extension if not exists pg_cron;
 
@@ -13,21 +13,18 @@ begin
   foreach j in array array[
     'weekly-availability-check', 'summarize-coverage',
     'availability-mmin6', 'availability-mmin7', 'availability-mmin8', 'coverage-mmin6', 'coverage-mmin7',
-    'expire-coverage'
+    'availability-all', 'coverage-all', 'expire-coverage'
   ] loop
     if exists (select 1 from cron.job where jobname = j) then perform cron.unschedule(j); end if;
   end loop;
 end $$;
 
--- 可用性提醒（true = 同时发邮件）
-select cron.schedule('availability-mmin8', '0 12 * * 4',  -- 周四 20:00 UTC+8
-  $$ select public.run_weekly_availability_check(true, 'MMin 8'); $$);
-select cron.schedule('availability-mmin7', '0 12 * * 5',  -- 周五 20:00 UTC+8
-  $$ select public.run_weekly_availability_check(true, 'MMin 7'); $$);
+-- 可用性询问:全部课程一封(按每个组的课程判断下周有没有课);true = 同时发邮件
+select cron.schedule('availability-all', '0 12 * * 4',    -- 周四 20:00 UTC+8
+  $$ select public.run_weekly_availability_check(true, null); $$);
 
--- 补位征集（覆盖全部课程缺口；p_curriculum 仅决定收件人那一批；true = 同时发邮件）
--- 补位征集:每周六 23:00 UTC+8(在可用性截止 22:59 之后),发给全体志愿者(补位可跨课程认领)
-select cron.schedule('coverage-all', '0 15 * * 6',        -- 周六 23:00 UTC+8
+-- 补位征集:周六 13:00 UTC+8(「来不了」回复截止 12:00 之后),覆盖全部课程缺口,可跨课程认领
+select cron.schedule('coverage-all', '0 5 * * 6',         -- 周六 13:00 UTC+8
   $$ select public.run_summarize_coverage(true, null); $$);
 
 -- 每周三清除上周的临时补位分配（被补周一已过去的）

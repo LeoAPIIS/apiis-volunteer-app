@@ -91,8 +91,9 @@ export function SchedulingAdmin() {
   const noResponse = avail.filter((a) => a.is_available === null).length
   const coverage = coverQ.data ?? []
   const openCoverage = coverage.filter((c) => c.status === 'open').length
-  const needsAttention = !isBreak && (openCoverage > 0 || noResponse > 0)
-  const allClear = !isBreak && avail.length > 0 && openCoverage === 0 && noResponse === 0
+  // 「来不了才回复」:没回复 = 能来,不算待处理;只有没人认领的补位需要管理员跟进
+  const needsAttention = !isBreak && openCoverage > 0
+  const allClear = !isBreak && avail.length > 0 && openCoverage === 0
 
   return (
     <div className="flex flex-col gap-6">
@@ -136,26 +137,18 @@ export function SchedulingAdmin() {
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-1.5 text-sm">
-            {openCoverage > 0 && (
-              <p>
-                <b>{openCoverage}</b> coverage request{openCoverage > 1 ? 's' : ''} still{' '}
-                <b>unclaimed</b> — assign someone in <b>Groups &amp; Assignments</b> if no volunteer
-                claims it.
-              </p>
-            )}
-            {noResponse > 0 && (
-              <p>
-                <b>{noResponse}</b> volunteer{noResponse > 1 ? 's' : ''} haven&apos;t responded —
-                non-responders don&apos;t trigger a coverage request, so follow up if needed.
-              </p>
-            )}
+            <p>
+              <b>{openCoverage}</b> coverage request{openCoverage > 1 ? 's' : ''} still{' '}
+              <b>unclaimed</b> — assign someone in <b>Groups &amp; Assignments</b> if no volunteer
+              claims it.
+            </p>
           </CardContent>
         </Card>
       )}
       {allClear && (
         <Card className="border-green-500/40">
           <CardContent className="py-4 text-sm text-green-700 dark:text-green-400">
-            ✓ Nothing to action this week — no unclaimed coverage and everyone has responded.
+            ✓ Nothing to action this week — no unclaimed coverage.
           </CardContent>
         </Card>
       )}
@@ -185,7 +178,7 @@ export function SchedulingAdmin() {
             onClick={() => {
               if (
                 !window.confirm(
-                  'Run the weekly availability check now? It notifies ALL volunteers in-app (no email is sent).',
+                  'Run the weekly availability check now? It notifies volunteers whose class meets next week, in-app only (no email is sent).',
                 )
               )
                 return
@@ -220,8 +213,9 @@ export function SchedulingAdmin() {
             {nextIsSession === false
               ? `Next week (${nextMon}) is a term break — a run is skipped.`
               : `Targets next week (${nextMon}).`}{' '}
-            Normally these run automatically via pg_cron — availability Thu/Fri (by curriculum), coverage
-            Sat.
+            Normally these run automatically via pg_cron (UTC+8) — availability Thu 20:00 for all classes
+            (volunteers reply only if they can&apos;t make it, by Sat 12:00), coverage Sat 13:00 to everyone
+            except the volunteers who can&apos;t make it.
           </p>
         </CardContent>
       </Card>
@@ -249,9 +243,11 @@ export function SchedulingAdmin() {
               <CardTitle className="text-base">Availability — week of {week}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-4 text-sm">
-              <span className="text-green-600">Available: {available}</span>
-              <span className="text-destructive">Unavailable: {unavailable}</span>
-              <span className="text-muted-foreground">No response: {noResponse}</span>
+              <span className="text-green-600">Available: {available + noResponse}</span>
+              <span className="text-muted-foreground">
+                ({available} confirmed · {noResponse} no reply, counted as available)
+              </span>
+              <span className="text-destructive">Can&apos;t make it: {unavailable}</span>
             </CardContent>
           </Card>
 

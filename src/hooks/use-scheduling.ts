@@ -38,6 +38,22 @@ export function useIsSessionWeek(week: string) {
   })
 }
 
+/** 某周(周一日期)有课的课程集合,如 {'MMin 8'}。一门课放假时,可用性只问另一门课的组。 */
+export function useSessionCurricula(week: string) {
+  return useQuery({
+    queryKey: ['session-curricula', week],
+    enabled: !!week,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('class_sessions')
+        .select('curriculum')
+        .eq('session_date', week)
+      if (error) throw error
+      return new Set((data ?? []).map((r) => r.curriculum as string))
+    },
+  })
+}
+
 /** 下一个真实上课日（>= 今天）。用于休息周时提示"何时复课"。 */
 export function useNextSession() {
   return useQuery({
