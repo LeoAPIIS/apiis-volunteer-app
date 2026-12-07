@@ -12,6 +12,7 @@ import {
   weeksForCurriculum,
 } from '@/lib/calendar'
 import { todaySG } from '@/lib/date'
+import { safeHttpUrl } from '@/lib/utils'
 import { AttendanceForm } from '@/components/attendance-form'
 import { FullPageSpinner } from '@/components/full-page-spinner'
 import { Button } from '@/components/ui/button'
@@ -56,6 +57,7 @@ export function GroupAttendancePage() {
   }
 
   const students = studentsQ.data ?? []
+  const zoomUrl = safeHttpUrl(group.zoom_link) // 只放行 http(s) 链接
 
   return (
     <div className="flex flex-col gap-6">
@@ -71,11 +73,11 @@ export function GroupAttendancePage() {
           <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-1 text-sm">
             <span>{group.cohort?.name}</span>
             {group.meeting_day && <span>· {group.meeting_day}</span>}
-            {group.zoom_link && (
+            {zoomUrl && (
               <>
                 <span>·</span>
                 <a
-                  href={group.zoom_link}
+                  href={zoomUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="hover:text-foreground inline-flex items-center gap-1"

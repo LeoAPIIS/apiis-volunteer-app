@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { Video } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { useMyGroups } from '@/hooks/use-groups'
+import { safeHttpUrl } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -49,9 +50,9 @@ export function DashboardPage() {
                 )}
               </CardHeader>
               <CardContent className="flex items-center justify-between gap-2">
-                {g.zoom_link ? (
+                {safeHttpUrl(g.zoom_link) ? (
                   <a
-                    href={g.zoom_link}
+                    href={safeHttpUrl(g.zoom_link) ?? undefined}
                     target="_blank"
                     rel="noreferrer"
                     className="text-brand inline-flex items-center gap-1 text-sm hover:underline"

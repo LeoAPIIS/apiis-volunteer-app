@@ -23,7 +23,11 @@ function translateAuthError(msg: string): string {
 /** 登录前想去的站内路径(ProtectedRoute 放在 state 里)。只接受站内路径,不会被带去外站。 */
 function returnPath(state: unknown): string | null {
   const from = (state as { from?: unknown } | null)?.from
-  return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/login')
+  return typeof from === 'string' &&
+    from.startsWith('/') &&
+    !from.startsWith('//') &&
+    !from.includes('\\') && // 浏览器会把 /\evil.com 当成 //evil.com
+    !from.startsWith('/login')
     ? from
     : null
 }

@@ -62,7 +62,7 @@ npm run preview    # serve the production build
 - **Supabase to-one embeds**: `select('... groups(name, cohorts(name))')` returns nested objects at runtime but supabase-js types them as arrays — cast with `as unknown as { ... }` (the pattern is used throughout `report.ts` / `use-scheduling.ts`).
 - **`verbatimModuleSyntax`** is on → import types with `import type`. Path alias `@/*` → `src/*`.
 - **Tailwind v4, no `tailwind.config.js`.** Theme tokens are oklch CSS variables in `src/index.css` (`:root`/`.dark`/`@theme inline`). APIIS brand colors live here (`--brand`, `--brand-green`, `--navy`) plus `primary`/etc.
-- **Performance is a hard constraint for visual work:** a strict CSP (set in `vercel.json` headers: `default-src 'self'`, `connect-src` only `*.supabase.co`, no `unsafe-eval`, `frame-ancestors 'none'`) blocks external hosts, so no external fonts/images/CDNs — use the bundled Geist font, inline SVG, CSS gradients, and optimize any raster asset before bundling under `src/`.
+- **Performance is a hard constraint for visual work:** a strict CSP (set in `vercel.json` headers: `default-src 'self'`, `connect-src` only this project's Supabase host — **update it if the Supabase project ever changes**, no `unsafe-eval`, `frame-ancestors 'none'`) blocks external hosts, so no external fonts/images/CDNs — use the bundled Geist font, inline SVG, CSS gradients, and optimize any raster asset before bundling under `src/`.
 - **UI copy is English** (i18n may come later); inline code comments are written in Chinese — match the surrounding style.
 - Design/data source files (brand PDF, logo PNG, curriculum Excel) are git-ignored; their baked outputs live in `src/assets` / `src/lib` + migrations.
 
