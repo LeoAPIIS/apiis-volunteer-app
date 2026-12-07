@@ -93,7 +93,7 @@ export function ImportStudents() {
     }
     setBusy(true)
     setResult(null)
-    const byEmail = new Map<string, { group_id: string; full_name: string; email: string }>()
+    const byEmail = new Map<string, { group_id: string | null; full_name: string; email: string }>()
     const errors: string[] = []
     for (const row of rows) {
       const name = get(row, 'name')
@@ -106,6 +106,11 @@ export function ImportStudents() {
       }
       if (!email) {
         errors.push(`${name}: missing email — row skipped`)
+        continue
+      }
+      // Group 留空 = 已 drop:清空组别(保留学员与历史出勤),不再出现在任何组里
+      if (!groupCell.trim()) {
+        byEmail.set(email, { group_id: null, full_name: name, email })
         continue
       }
       const gid = resolveGroupId(classes, groups, classCell, groupCell)
@@ -143,7 +148,9 @@ export function ImportStudents() {
           One row per student: <code>Name, Class, Group, Email</code> (keep a header row — columns are
           matched by name, so order doesn&apos;t matter). <b>Email is required</b> and is the unique
           key — re-importing the same email updates that student. Class can be the full name or a
-          unique part (e.g. <code>6P</code>); Group can be <code>Group 5</code> or <code>5</code>.
+          unique part (e.g. <code>6P</code>); Group can be <code>Group 5</code> or <code>5</code>. Leave
+          Group <b>blank</b> to mark a student as dropped — they leave their group, but their past
+          attendance is kept and still shows in reports.
         </p>
         {classes.length > 0 && (
           <p className="text-muted-foreground text-xs">

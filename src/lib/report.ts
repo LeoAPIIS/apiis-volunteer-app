@@ -91,24 +91,18 @@ export async function fetchReportData(classId?: string): Promise<ReportData> {
     group_name: rec.groups?.name ?? '',
     class_name: rec.groups?.cohorts?.name ?? '',
   }))
-  students.sort(
-    (a, b) =>
-      a.class_name.localeCompare(b.class_name) ||
-      a.group_name.localeCompare(b.group_name, undefined, { numeric: true }) ||
-      a.full_name.localeCompare(b.full_name),
-  )
-
   type AttRow = {
     student_id: string
     session_date: string
     contribution: number | null
     notes: string | null
+    groups: { cohorts: { name: string } | null } | null
   }
   const records: AttRow[] = []
   for (let from = 0; ; from += PAGE) {
     const base = supabase
       .from('attendance_records')
-      .select('student_id, session_date, contribution, notes, groups!inner(cohort_id)')
+      .select('student_id, session_date, contribution, notes, groups!inner(cohort_id, cohorts(name))')
     const { data, error } = await (classId ? base.eq('groups.cohort_id', classId) : base)
       .order('id')
       .range(from, from + PAGE - 1)
@@ -117,6 +111,42 @@ export async function fetchReportData(classId?: string): Promise<ReportData> {
     records.push(...rows)
     if (rows.length < PAGE) break
   }
+
+  // 被 drop 的学员(group_id 为空)不在上面按组查出的名单里,但历史出勤仍在;
+  // 按出勤记录补回来,组别显示 "Dropped",班级取其最近一条记录所在班。
+  const known = new Set(students.map((s) => s.id))
+  const lastClass = new Map<string, { date: string; cls: string }>()
+  for (const rec of records) {
+    if (known.has(rec.student_id)) continue
+    const prev = lastClass.get(rec.student_id)
+    if (!prev || rec.session_date > prev.date)
+      lastClass.set(rec.student_id, { date: rec.session_date, cls: rec.groups?.cohorts?.name ?? '' })
+  }
+  const missing = [...lastClass.keys()]
+  for (let i = 0; i < missing.length; i += 200) {
+    const { data, error } = await supabase
+      .from('students')
+      .select('id, full_name, email')
+      .is('group_id', null)
+      .in('id', missing.slice(i, i + 200))
+    if (error) throw error
+    for (const s of data ?? []) {
+      students.push({
+        id: s.id,
+        full_name: s.full_name,
+        email: s.email ?? '',
+        group_name: 'Dropped',
+        class_name: lastClass.get(s.id)?.cls ?? '',
+      })
+    }
+  }
+
+  students.sort(
+    (a, b) =>
+      a.class_name.localeCompare(b.class_name) ||
+      a.group_name.localeCompare(b.group_name, undefined, { numeric: true }) ||
+      a.full_name.localeCompare(b.full_name),
+  )
 
   const dateSet = new Set<string>()
   const cells: ReportData['cells'] = {}

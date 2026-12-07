@@ -31,7 +31,7 @@ export interface Group {
 
 export interface Student {
   id: string
-  group_id: string
+  group_id: string | null // null = 已 drop(保留历史出勤)
   full_name: string
   email: string | null
   created_at: string
