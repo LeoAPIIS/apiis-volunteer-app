@@ -42,5 +42,9 @@ select cron.schedule('clear-group-checkmarks', '0 1 * * 3',  -- 周三 09:00 UTC
 select cron.schedule('clear-manual-assignments', '0 1 * * 3',  -- 周三 09:00 UTC+8
   $$ select public.clear_manual_assignments(); $$);
 
+-- 每 12 小时保活(免费版连续约 7 天无活动会被暂停;函数见 20261207150000_keep_alive.sql)
+select cron.schedule('keep-alive', '17 */12 * * *',      -- UTC 00:17 / 12:17
+  $$ select public.keep_alive_ping(); $$);
+
 -- 查看：select jobname, schedule, active from cron.job order by jobname;
 -- 取消单个：select cron.unschedule('availability-mmin6');

@@ -3727,3 +3727,146 @@ from authenticated;
 -- 有用的外键索引(Supabase 性能顾问报出)
 create index if not exists idx_availability_group on public.availability (group_id);
 create index if not exists idx_coverage_covered_by on public.coverage_requests (covered_by);
+
+-- ===== 20261207140000_email_via_google.sql =====
+-- 邮件改走 Google Workspace(itsupport@apiis.org 的 Gmail,经 Apps Script Web App 转发)
+--   · Resend 免费版每天只能发 100 封;Workspace 账号每天可发给 1,500 位外部收件人(MailApp 配额)。
+--   · Vault 里有 google_mailer_url + google_mailer_secret → 走 Google;
+--     没有 → 照旧走 Resend(先跑这个迁移、后配 Google,中间不会断)。
+--   · 函数签名不变,run_weekly_availability_check / run_summarize_coverage 无需改动。
+--   · Apps Script 源码与部署步骤:supabase/google_mailer.gs、supabase/email_setup.sql。
+
+create or replace function public.app_send_email_batch(p_emails jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  g_url      text;
+  g_secret   text;
+  api_key    text;
+  from_email text;
+  total      int;
+  i          int := 0;
+  chunk      jsonb;
+begin
+  if p_emails is null or jsonb_typeof(p_emails) <> 'array' then return; end if;
+  total := jsonb_array_length(p_emails);
+  if total = 0 then return; end if;
+
+  select decrypted_secret into g_url    from vault.decrypted_secrets where name = 'google_mailer_url';
+  select decrypted_secret into g_secret from vault.decrypted_secrets where name = 'google_mailer_secret';
+  if g_url is null or g_secret is null then
+    g_url := null;
+    select decrypted_secret into api_key    from vault.decrypted_secrets where name = 'resend_api_key';
+    select decrypted_secret into from_email from vault.decrypted_secrets where name = 'resend_from_email';
+    if api_key is null or from_email is null then
+      return; -- 两种发信方式都没配置 → 跳过发信
+    end if;
+  end if;
+
+  -- 每 100 封一个请求(Apps Script 单次执行最长 6 分钟;Resend batch 上限也是 100)
+  while i < total loop
+    select jsonb_agg(jsonb_build_object('to', q.value->>'to',
+                                        'subject', q.value->>'subject',
+                                        'html', q.value->>'html') order by q.ordinality)
+      into chunk
+    from jsonb_array_elements(p_emails) with ordinality as q(value, ordinality)
+    where q.ordinality > i and q.ordinality <= i + 100
+      and nullif(btrim(q.value->>'to'), '') is not null;
+
+    if chunk is not null then
+      if g_url is not null then
+        perform net.http_post(
+          url                  := g_url,
+          body                 := jsonb_build_object('secret', g_secret, 'emails', chunk),
+          headers              := jsonb_build_object('Content-Type', 'application/json'),
+          timeout_milliseconds := 300000  -- 逐封发送要几十秒;默认 5 秒会过早断开
+        );
+      else
+        perform net.http_post(
+          url     := 'https://api.resend.com/emails/batch',
+          headers := jsonb_build_object('Authorization', 'Bearer ' || api_key, 'Content-Type', 'application/json'),
+          body    := (select jsonb_agg(e.v || jsonb_build_object('from', from_email))
+                        from jsonb_array_elements(chunk) as e(v))
+        );
+      end if;
+    end if;
+    i := i + 100;
+  end loop;
+end;
+$$;
+
+-- 单封 = 只有一封的批量(发信方式只在一处选择)
+create or replace function public.app_send_email(p_to text, p_subject text, p_html text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if p_to is null then return; end if;
+  perform public.app_send_email_batch(
+    jsonb_build_array(jsonb_build_object('to', p_to, 'subject', p_subject, 'html', p_html)));
+end;
+$$;
+
+revoke execute on function public.app_send_email_batch(jsonb) from public, anon, authenticated;
+revoke execute on function public.app_send_email(text, text, text) from public, anon, authenticated;
+
+-- ===== 20261207150000_keep_alive.sql =====
+-- 免费版 Supabase:连续约 7 天没有用户数据库活动就会暂停项目(放长假时最容易发生),
+-- 暂停后网站读不到数据、定时提醒也不会发。这里每 12 小时做两件事:
+--   ① 写一行心跳(真实的数据库写入);
+--   ② 用 anon key 经公开 API 读一次(与真实用户访问走同一条路)。
+-- Google Apps Script(supabase/google_mailer.gs)里还有一个从外部发起的定时访问,双保险。
+-- ② 需要 Vault 里有 project_url 与 project_anon_key(见文件末尾);没有则只做 ①。
+
+create table if not exists public.keep_alive (
+  id        smallint primary key default 1 check (id = 1),
+  pinged_at timestamptz not null default now()
+);
+alter table public.keep_alive enable row level security; -- 不建任何 policy:前端 / 匿名都读写不到
+revoke all on table public.keep_alive from anon, authenticated;
+
+create or replace function public.keep_alive_ping()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  base_url text;
+  anon_key text;
+begin
+  insert into public.keep_alive (id, pinged_at) values (1, now())
+  on conflict (id) do update set pinged_at = excluded.pinged_at;
+
+  select decrypted_secret into base_url from vault.decrypted_secrets where name = 'project_url';
+  select decrypted_secret into anon_key from vault.decrypted_secrets where name = 'project_anon_key';
+  if base_url is not null and anon_key is not null then
+    perform net.http_get(
+      url     := base_url || '/rest/v1/class_sessions?select=session_date&limit=1',
+      headers := jsonb_build_object('apikey', anon_key, 'Authorization', 'Bearer ' || anon_key)
+    );
+  end if;
+end;
+$$;
+-- 只由 pg_cron(postgres)调用,不给前端
+revoke execute on function public.keep_alive_ping() from public, anon, authenticated;
+
+-- 每 12 小时一次(UTC 00:17 / 12:17)。pg_cron 1.6 同名任务会被覆盖,可重复执行;
+-- 全新安装还没启用 pg_cron 时跳过(到 pg_cron_setup.sql 再建)。
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('keep-alive', '17 */12 * * *', 'select public.keep_alive_ping()');
+  end if;
+end $$;
+
+-- 一次性:把项目地址与 anon key(公开 key,前端本来就带着,不是密码)存进 Vault:
+--   select vault.create_secret('https://<project-ref>.supabase.co', 'project_url', 'Project API URL (keep-alive)');
+--   select vault.create_secret('<anon key>', 'project_anon_key', 'Public anon key (keep-alive)');
+-- 检查:select pinged_at from public.keep_alive;
+--       select status_code, created from net._http_response order by created desc limit 5;
