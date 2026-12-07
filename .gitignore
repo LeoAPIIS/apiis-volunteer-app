@@ -27,3 +27,8 @@ dist-ssr
 /APIIS Brand Guidelines.pdf
 /APIIS Logo.png
 /Curriculum & Calendar19062026.xlsx
+/*.xlsx
+/*.csv
+
+# Student / volunteer data exports & imports (PII — never commit; repo is public)
+/studentsdataupdate/

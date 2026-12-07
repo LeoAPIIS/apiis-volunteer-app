@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Download, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/lib/auth'
@@ -12,13 +13,61 @@ import { Spinner } from '@/components/spinner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+
+/** 横向滚动条放在表格「上方」(与底部滚动条双向同步);首次加载 / 换班时自动滚到最右(最新周)。 */
+function TopScroll({ children, resetKey }: { children: ReactNode; resetKey: string }) {
+  const topRef = useRef<HTMLDivElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+
+  // 跟踪表格实际宽度,让上方滚动条长度一致
+  useEffect(() => {
+    const body = bodyRef.current
+    if (!body) return
+    const ro = new ResizeObserver(() => setWidth(body.scrollWidth))
+    ro.observe(body)
+    if (body.firstElementChild) ro.observe(body.firstElementChild)
+    return () => ro.disconnect()
+  }, [])
+
+  // 换班 / 首次有数据时滚到最新周(每个 resetKey 只滚一次,之后不打扰用户手动位置)
+  const scrolledFor = useRef<string | null>(null)
+  useEffect(() => {
+    const body = bodyRef.current
+    if (!body || width === 0 || scrolledFor.current === resetKey) return
+    body.scrollLeft = body.scrollWidth
+    scrolledFor.current = resetKey
+  }, [resetKey, width])
+
+  function sync(from: HTMLDivElement | null, to: HTMLDivElement | null) {
+    if (from && to && to.scrollLeft !== from.scrollLeft) to.scrollLeft = from.scrollLeft
+  }
+
+  return (
+    <div className="rounded-md border">
+      <div
+        ref={topRef}
+        className="overflow-x-auto overflow-y-hidden border-b"
+        onScroll={() => sync(topRef.current, bodyRef.current)}
+      >
+        <div style={{ width, height: 1 }} />
+      </div>
+      <div
+        ref={bodyRef}
+        className="overflow-x-auto"
+        onScroll={() => sync(bodyRef.current, topRef.current)}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
 
 interface WeekColumn {
   key: string
@@ -151,8 +200,8 @@ export function StudentsReport({ classFilter }: { classFilter: string }) {
       ) : !report || report.students.length === 0 ? (
         <p className="text-muted-foreground text-sm">No students in this class yet.</p>
       ) : (
-        <div className="overflow-x-auto rounded-md border">
-          <Table>
+        <TopScroll resetKey={classFilter}>
+          <table className="w-full caption-bottom text-sm">
             <TableHeader>
               <TableRow>
                 <TableHead className="bg-background sticky left-0 whitespace-nowrap">Student</TableHead>
@@ -228,8 +277,8 @@ export function StudentsReport({ classFilter }: { classFilter: string }) {
                 ))
               )}
             </TableBody>
-          </Table>
-        </div>
+          </table>
+        </TopScroll>
       )}
 
       {!isAll && (
