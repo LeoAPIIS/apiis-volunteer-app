@@ -24,7 +24,7 @@ export function useClasses(opts: { includeArchived?: boolean } = {}) {
   })
 }
 
-/** 志愿者：自己被分配的小组（含所属班级名）。 */
+/** 志愿者：自己被分配的小组（含所属班级名）。coverage_week 非空 = 只补这一周的临时组(认领补位而来)。 */
 export function useMyGroups(volunteerId: string | undefined) {
   return useQuery({
     queryKey: ['my-groups', volunteerId],
@@ -32,24 +32,28 @@ export function useMyGroups(volunteerId: string | undefined) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('assignments')
-        .select('group:groups(*, cohorts(name))')
+        .select('coverage_week, group:groups(*, cohorts(name))')
         .eq('volunteer_id', volunteerId as string)
       if (error) throw error
       const rows = (data ?? []) as unknown as {
+        coverage_week: string | null
         group: (Group & { cohorts: { name: string } | null }) | null
       }[]
       return rows
-        .map((r) => r.group)
-        .filter((g): g is Group & { cohorts: { name: string } | null } => !!g)
-        .map((g) => ({
-          id: g.id,
-          cohort_id: g.cohort_id,
-          name: g.name,
-          zoom_link: g.zoom_link,
-          meeting_day: g.meeting_day,
-          created_at: g.created_at,
-          class_name: g.cohorts?.name ?? '',
-        }))
+        .filter((r) => !!r.group)
+        .map((r) => {
+          const g = r.group as Group & { cohorts: { name: string } | null }
+          return {
+            id: g.id,
+            cohort_id: g.cohort_id,
+            name: g.name,
+            zoom_link: g.zoom_link,
+            meeting_day: g.meeting_day,
+            created_at: g.created_at,
+            class_name: g.cohorts?.name ?? '',
+            coverage_week: r.coverage_week ?? null,
+          }
+        })
         .sort(
           (a, b) =>
             a.class_name.localeCompare(b.class_name) ||

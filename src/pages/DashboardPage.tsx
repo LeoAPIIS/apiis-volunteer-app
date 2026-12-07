@@ -4,7 +4,7 @@ import { useAuth } from '@/lib/auth'
 import { useMyGroups } from '@/hooks/use-groups'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 export function DashboardPage() {
   const { user, profile } = useAuth()
@@ -43,6 +43,10 @@ export function DashboardPage() {
                     </Badge>
                   )}
                 </CardTitle>
+                {g.coverage_week && (
+                  // 认领的补位组:只负责这一周,过后自动从列表消失
+                  <CardDescription>Covering for the week of {g.coverage_week} only</CardDescription>
+                )}
               </CardHeader>
               <CardContent className="flex items-center justify-between gap-2">
                 {g.zoom_link ? (

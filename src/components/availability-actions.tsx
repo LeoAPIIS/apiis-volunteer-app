@@ -24,7 +24,8 @@ export function AvailabilityActions({ volunteerId, week }: { volunteerId: string
     )
   }
 
-  const list = groups ?? []
+  // 只问自己常驻的组:补位组(coverage_week)只补那一周,数据库也只接受常驻志愿者的回复(is_roster_of_group)
+  const list = (groups ?? []).filter((g) => !g.coverage_week)
   if (list.length === 0) return null
 
   return (

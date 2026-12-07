@@ -208,7 +208,7 @@ export function AttendanceForm({
             <TableRow>
               <TableHead>Student</TableHead>
               <TableHead className="w-40">Contribution</TableHead>
-              <TableHead>Notes</TableHead>
+              <TableHead className="hidden sm:table-cell">Notes</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -216,15 +216,26 @@ export function AttendanceForm({
               const r = rows[s.id] ?? EMPTY_ROW // 名单在挂载后变长(新学员)时不崩溃
               return (
                 <TableRow key={s.id}>
-                  <TableCell className="font-medium">{s.full_name}</TableCell>
-                  <TableCell>
+                  <TableCell className="font-medium whitespace-normal sm:whitespace-nowrap">
+                    {s.full_name}
+                    {/* 手机上隐藏 Notes 列、把备注框放到姓名下面(否则输入框被挤得只剩两三个字宽) */}
+                    <Input
+                      value={r.notes}
+                      onChange={(e) => update(s.id, { notes: e.target.value })}
+                      placeholder="Notes (optional)"
+                      maxLength={200}
+                      aria-label={`Notes for ${s.full_name}`}
+                      className="mt-2 font-normal sm:hidden"
+                    />
+                  </TableCell>
+                  <TableCell className="align-top sm:align-middle">
                     <Select
                       value={r.contribution === null ? 'none' : String(r.contribution)}
                       onValueChange={(v) =>
                         update(s.id, { contribution: v === 'none' ? null : Number(v) })
                       }
                     >
-                      <SelectTrigger className="w-32">
+                      <SelectTrigger className="w-40" aria-label={`Contribution for ${s.full_name}`}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -236,13 +247,14 @@ export function AttendanceForm({
                       </SelectContent>
                     </Select>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden sm:table-cell">
                     <Input
                       value={r.notes}
                       onChange={(e) => update(s.id, { notes: e.target.value })}
                       placeholder="Optional"
                       maxLength={200}
                       title="Max 200 characters"
+                      aria-label={`Notes for ${s.full_name}`}
                     />
                   </TableCell>
                 </TableRow>
