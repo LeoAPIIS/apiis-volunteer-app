@@ -1,8 +1,8 @@
-// 自动生成（来自 "Curriculum & Calendar19062026.xlsx"）。请勿手改。
+// 自动生成（MMin 6/7 来自 "Curriculum & Calendar19062026.xlsx"，MMin 8 来自 "Curriculum & Calendar 07122026.xlsx"）。请勿手改。
 // 每套课程 0~66 周的上课日期（均为周一，week 0 = Orientation）。
 // 真实日历中两套课程日期不同、各有多个 term break（break = 被跳过的周一）。
 
-export type Curriculum = 'MMin 6' | 'MMin 7'
+export type Curriculum = 'MMin 6' | 'MMin 7' | 'MMin 8'
 
 export interface WeekDate {
   week: number
@@ -148,11 +148,81 @@ export const CALENDAR: Record<Curriculum, WeekDate[]> = {
     { week: 65, date: '2027-10-11' },
     { week: 66, date: '2027-10-18' },
   ],
+  'MMin 8': [
+    { week: 0, date: '2027-02-01' },
+    { week: 1, date: '2027-02-08' },
+    { week: 2, date: '2027-02-15' },
+    { week: 3, date: '2027-02-22' },
+    { week: 4, date: '2027-03-01' },
+    { week: 5, date: '2027-03-08' },
+    { week: 6, date: '2027-03-15' },
+    { week: 7, date: '2027-03-22' },
+    { week: 8, date: '2027-03-29' },
+    { week: 9, date: '2027-04-12' },
+    { week: 10, date: '2027-04-19' },
+    { week: 11, date: '2027-04-26' },
+    { week: 12, date: '2027-05-03' },
+    { week: 13, date: '2027-05-10' },
+    { week: 14, date: '2027-05-17' },
+    { week: 15, date: '2027-05-24' },
+    { week: 16, date: '2027-05-31' },
+    { week: 17, date: '2027-06-07' },
+    { week: 18, date: '2027-06-21' },
+    { week: 19, date: '2027-06-28' },
+    { week: 20, date: '2027-07-05' },
+    { week: 21, date: '2027-07-12' },
+    { week: 22, date: '2027-07-19' },
+    { week: 23, date: '2027-07-26' },
+    { week: 24, date: '2027-08-02' },
+    { week: 25, date: '2027-08-09' },
+    { week: 26, date: '2027-08-16' },
+    { week: 27, date: '2027-08-23' },
+    { week: 28, date: '2027-08-30' },
+    { week: 29, date: '2027-09-06' },
+    { week: 30, date: '2027-09-20' },
+    { week: 31, date: '2027-09-27' },
+    { week: 32, date: '2027-10-04' },
+    { week: 33, date: '2027-10-11' },
+    { week: 34, date: '2027-10-18' },
+    { week: 35, date: '2028-02-07' },
+    { week: 36, date: '2028-02-14' },
+    { week: 37, date: '2028-02-21' },
+    { week: 38, date: '2028-02-28' },
+    { week: 39, date: '2028-03-06' },
+    { week: 40, date: '2028-03-13' },
+    { week: 41, date: '2028-03-20' },
+    { week: 42, date: '2028-03-27' },
+    { week: 43, date: '2028-04-17' },
+    { week: 44, date: '2028-04-24' },
+    { week: 45, date: '2028-05-01' },
+    { week: 46, date: '2028-05-08' },
+    { week: 47, date: '2028-05-15' },
+    { week: 48, date: '2028-05-22' },
+    { week: 49, date: '2028-05-29' },
+    { week: 50, date: '2028-06-05' },
+    { week: 51, date: '2028-06-26' },
+    { week: 52, date: '2028-07-03' },
+    { week: 53, date: '2028-07-10' },
+    { week: 54, date: '2028-07-17' },
+    { week: 55, date: '2028-07-24' },
+    { week: 56, date: '2028-07-31' },
+    { week: 57, date: '2028-08-07' },
+    { week: 58, date: '2028-08-14' },
+    { week: 59, date: '2028-08-21' },
+    { week: 60, date: '2028-08-28' },
+    { week: 61, date: '2028-09-18' },
+    { week: 62, date: '2028-09-25' },
+    { week: 63, date: '2028-10-02' },
+    { week: 64, date: '2028-10-09' },
+    { week: 65, date: '2028-10-16' },
+    { week: 66, date: '2028-10-23' },
+  ],
 }
 
 const DATE_TO_WEEK: Record<Curriculum, Record<string, number>> = {
   'MMin 6': Object.fromEntries(CALENDAR['MMin 6'].map((w) => [w.date, w.week])),
   'MMin 7': Object.fromEntries(CALENDAR['MMin 7'].map((w) => [w.date, w.week])),
+  'MMin 8': Object.fromEntries(CALENDAR['MMin 8'].map((w) => [w.date, w.week])),
 }
 
 /** ISO 日期加 n 天（按 UTC 计算，避开时区偏移）。 */
@@ -170,9 +240,10 @@ function mondayOfWeekISO(iso: string): string {
   return addDaysISO(iso, -((dow + 6) % 7))
 }
 
-/** 班级名 → 课程体系（名字含 "MMin 7"/"MMin 6"）。无法识别返回 null。 */
+/** 班级名 → 课程体系（名字含 "MMin 8"/"MMin 7"/"MMin 6"）。无法识别返回 null。 */
 export function curriculumForClass(className: string | null | undefined): Curriculum | null {
   if (!className) return null
+  if (className.includes('MMin 8')) return 'MMin 8'
   if (className.includes('MMin 7')) return 'MMin 7'
   if (className.includes('MMin 6')) return 'MMin 6'
   return null

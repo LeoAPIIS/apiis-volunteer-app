@@ -17,15 +17,19 @@ export function availabilityDeadline(weekMondayISO: string): number {
 
 /**
  * 补位认领截止（按班级，UTC+8）：
- *   MMin 6P → 周日 22:00 · MMin 6L → 周二 14:00 · MMin 7L → 周一 14:00 · MMin 7P → 周一 22:00
+ *   MMin 6P/8P → 周日 22:00 · MMin 6L/8LA/8LB → 周二 14:00 · MMin 7L → 周一 14:00 · MMin 7P → 周一 22:00
+ *   (Batch 8:8P 接 6P 的时段,8LA / 8LB 同时接 6L 的时段)
  * 识别不到班级返回 null（不设截止）。
  */
 export function coverageDeadline(weekMondayISO: string, className: string): number | null {
-  const code = (className.match(/MMin\s*(6P|6L|7P|7L)/i)?.[1] ?? '').toUpperCase()
+  const code = (className.match(/MMin\s*(6P|6L|7P|7L|8P|8LA|8LB)\b/i)?.[1] ?? '').toUpperCase()
   switch (code) {
     case '6P':
+    case '8P':
       return instant(weekMondayISO, -1, 22, 0) // Sunday 10pm
     case '6L':
+    case '8LA':
+    case '8LB':
       return instant(weekMondayISO, 1, 14, 0) // Tuesday 2pm
     case '7L':
       return instant(weekMondayISO, 0, 14, 0) // Monday 2pm

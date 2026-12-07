@@ -8,7 +8,7 @@ Each organization runs a fully separate instance: **your own code deployment, yo
 database, and your own email account.** Nothing is shared with any other instance — separate data,
 separate logins, separate keys.
 
-> **This guide assumes the same program as APIIS** — the same MMin 6 / MMin 7 curriculum, the same
+> **This guide assumes the same program as APIIS** — the same MMin 6 / 7 / 8 curricula, the same
 > 66-week calendar, and the same class/group structure. If your program differs, see
 > [Customizing for a different program](#customizing-for-a-different-program) at the end.
 
@@ -77,8 +77,9 @@ Everything (tables, security policies, functions, and the seeded classes & group
 1. In your Supabase project, open **SQL Editor → New query**.
 2. Open `supabase/_apply_all.sql` from the repo, copy **the entire file**, paste it in, and **Run**.
 
-This creates all tables, all Row-Level-Security policies, all functions, and seeds the **4 classes
-and 156 groups** for the MMin program. (One line in the file promotes `itsupport@apiis.org` to
+This creates all tables, all Row-Level-Security policies, all functions, and seeds the **classes** for the MMin program
+(Batch 6 archived; Batch 7 classes with their groups; Batch 8 classes, whose groups are created when you
+import students). (One line in the file promotes `itsupport@apiis.org` to
 super-admin — for you that email doesn't exist yet, so that line simply does nothing. You'll create
 your own admin in the next step.)
 
@@ -164,7 +165,7 @@ This enables `pg_cron` + `pg_net` and schedules:
 
 | Job | When (Singapore time, UTC+8) | Does |
 |---|---|---|
-| availability-mmin6 | Thu 20:00 | Ask MMin 6 volunteers if they're available next week |
+| availability-mmin8 | Thu 20:00 | Ask MMin 8 volunteers if they're available next week |
 | availability-mmin7 | Fri 20:00 | Ask MMin 7 volunteers |
 | coverage-all | Sat 23:00 | Broadcast groups needing coverage |
 | clear-manual-assignments / clear-group-checkmarks | Wed 09:00 | Weekly clear of temp assignments & marks |
@@ -181,7 +182,8 @@ Verify with: `select jobname, schedule, active from cron.job order by jobname;`
 ## Step 9 — Sign in and import your people
 
 1. Open your Vercel URL and **log in** with your admin email + the password from Step 4.
-2. The **4 classes and 156 groups already exist** (seeded in Step 3) — you don't create those.
+2. The **classes already exist** (seeded in Step 3). Groups that don't exist yet are created
+   automatically when you import students (you'll be asked to confirm).
 3. Import your **volunteers** and **students** via CSV, on the **Volunteers** and **Students** pages
    (**Import CSV**, super-admin only):
    - Volunteers: `Name, Email, Class, Group` — new accounts get the initial password `123456`.
@@ -225,7 +227,7 @@ language and displays fine. Translating the **UI** into another language is a se
 development task to add later.
 
 ### Customizing for a different program
-This guide assumes the **same MMin 6 / MMin 7 curriculum and 66-week calendar** as APIIS. If your
+This guide assumes the **same MMin 6 / 7 / 8 curricula and 66-week calendar** as APIIS. If your
 program has different weeks, dates, or class structure, two things must be adapted (both are
 development work):
 - `src/lib/calendar.ts` — the baked 66-week calendar for both curricula.

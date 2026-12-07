@@ -91,6 +91,45 @@ export function ImportStudents() {
       toast.error('Nothing to import')
       return
     }
+    // 新班级(如 Batch 8)还没有小组:CSV 里出现的「Group N」若该班尚不存在,确认后自动建组
+    const toCreate = new Map<string, { cohort_id: string; name: string; meeting_day: string | null }>()
+    for (const row of rows) {
+      const groupCell = get(row, 'group')
+      if (!groupCell.trim()) continue
+      const cid = resolveClassId(classes, get(row, 'class'))
+      const want = normGroup(groupCell)
+      const m = want.match(/^group (\d+)$/)
+      if (!cid || !m) continue
+      if (groups.some((g) => g.cohort_id === cid && g.name.toLowerCase() === want)) continue
+      const clsName = classes.find((c) => c.id === cid)?.name ?? ''
+      const day = clsName.match(/\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i)?.[1] ?? null
+      toCreate.set(`${cid}|${m[1]}`, { cohort_id: cid, name: `Group ${Number(m[1])}`, meeting_day: day })
+    }
+    let allGroups = groups
+    if (toCreate.size > 0) {
+      const perClass = new Map<string, number[]>()
+      for (const g of toCreate.values()) {
+        const cls = classes.find((c) => c.id === g.cohort_id)?.name ?? '?'
+        perClass.set(cls, [...(perClass.get(cls) ?? []), Number(g.name.slice(6))])
+      }
+      const lines = [...perClass.entries()].map(([cls, nums]) => {
+        nums.sort((a, b) => a - b)
+        return `• ${cls}: ${nums.length} new group(s) — Group ${nums.join(', ')}`
+      })
+      if (!window.confirm(`These groups don't exist yet and will be created:\n\n${lines.join('\n')}\n\nContinue?`))
+        return
+      const { data, error } = await supabase
+        .from('groups')
+        .insert([...toCreate.values()])
+        .select('*, cohort:cohorts(name, is_active)')
+      if (error) {
+        toast.error(`Failed to create groups: ${error.message}`)
+        return
+      }
+      allGroups = [...groups, ...((data ?? []) as GroupWithCohort[])]
+      void qc.invalidateQueries({ queryKey: ['all-groups'] })
+    }
+
     setBusy(true)
     setResult(null)
     const byEmail = new Map<string, { group_id: string | null; full_name: string; email: string }>()
@@ -113,7 +152,7 @@ export function ImportStudents() {
         byEmail.set(email, { group_id: null, full_name: name, email })
         continue
       }
-      const gid = resolveGroupId(classes, groups, classCell, groupCell)
+      const gid = resolveGroupId(classes, allGroups, classCell, groupCell)
       if (!gid) {
         errors.push(`${name} <${email}>: unknown class/group "${classCell} / ${groupCell}"`)
         continue
@@ -148,7 +187,8 @@ export function ImportStudents() {
           One row per student: <code>Name, Class, Group, Email</code> (keep a header row — columns are
           matched by name, so order doesn&apos;t matter). <b>Email is required</b> and is the unique
           key — re-importing the same email updates that student. Class can be the full name or a
-          unique part (e.g. <code>6P</code>); Group can be <code>Group 5</code> or <code>5</code>. Leave
+          unique part (e.g. <code>8P</code>); Group can be <code>Group 5</code> or <code>5</code> — groups that
+          don&apos;t exist yet in that class are created (you&apos;ll be asked to confirm). Leave
           Group <b>blank</b> to mark a student as dropped — they leave their group, but their past
           attendance is kept and still shows in reports.
         </p>
@@ -163,7 +203,7 @@ export function ImportStudents() {
         </div>
         <Textarea
           rows={7}
-          placeholder={'Name, Class, Group, Email\nAlice Wong, MMin 6P Monday Morning, 1, alice@example.com\nBob Lee, 6L, 12, bob@example.com'}
+          placeholder={'Name, Class, Group, Email\nAlice Wong, MMin 8P Monday Morning, 1, alice@example.com\nBob Lee, 8LA, 12, bob@example.com'}
           value={csv}
           onChange={(e) => setCsv(e.target.value)}
           className="font-mono text-xs"
@@ -313,7 +353,7 @@ export function ImportVolunteers() {
         </div>
         <Textarea
           rows={7}
-          placeholder={'Name, Email, Class, Group\nAlice Wong, alice@example.com, MMin 6P Monday Morning, 1\nBob Lee, bob@example.com, MMin 6L Tuesday Night, 12'}
+          placeholder={'Name, Email, Class, Group\nAlice Wong, alice@example.com, MMin 8P Monday Morning, 1\nBob Lee, bob@example.com, MMin 8LA Tuesday Night, 12'}
           value={csv}
           onChange={(e) => setCsv(e.target.value)}
           className="font-mono text-xs"

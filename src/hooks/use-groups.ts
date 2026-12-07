@@ -2,16 +2,24 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import type { Group } from '@/types'
 
-export type GroupWithCohort = Group & { cohort: { name: string } | null }
+export type GroupWithCohort = Group & { cohort: { name: string; is_active?: boolean } | null }
 
-/** 班级列表（cohorts 表）。 */
-export function useClasses() {
+export interface ClassRow {
+  id: string
+  name: string
+  is_active: boolean
+}
+
+/** 班级列表（cohorts 表）。默认只含在读班级;includeArchived 时含已毕业(归档)班级,供查看历史记录。 */
+export function useClasses(opts: { includeArchived?: boolean } = {}) {
+  const all = !!opts.includeArchived
   return useQuery({
-    queryKey: ['classes'],
+    queryKey: ['classes', all],
     queryFn: async () => {
-      const { data, error } = await supabase.from('cohorts').select('id, name').order('name')
+      const base = supabase.from('cohorts').select('id, name, is_active')
+      const { data, error } = await (all ? base : base.eq('is_active', true)).order('name')
       if (error) throw error
-      return (data ?? []) as { id: string; name: string }[]
+      return (data ?? []) as ClassRow[]
     },
   })
 }
@@ -51,14 +59,14 @@ export function useMyGroups(volunteerId: string | undefined) {
   })
 }
 
-/** 管理员：全部小组（含 cohort/class 名）。 */
-export function useAllGroups() {
+/** 管理员：全部小组（含 cohort/class 名）。默认只含在读班级的组;includeArchived 时含已归档班级。 */
+export function useAllGroups(opts: { includeArchived?: boolean } = {}) {
+  const all = !!opts.includeArchived
   return useQuery({
-    queryKey: ['all-groups'],
+    queryKey: ['all-groups', all],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('groups')
-        .select('*, cohort:cohorts(name)')
+      const base = supabase.from('groups').select('*, cohort:cohorts!inner(name, is_active)')
+      const { data, error } = await (all ? base : base.eq('cohort.is_active', true))
       if (error) throw error
       // 按「班级名 → 组号(数值)」排序，避免字典序的 Group 1,10,11,2…
       const rows = (data ?? []) as GroupWithCohort[]
