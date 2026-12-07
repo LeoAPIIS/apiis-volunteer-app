@@ -106,13 +106,10 @@ function AssignmentsTab({ classFilter }: { classFilter: string }) {
 }
 
 function RecordsTab({ classFilter }: { classFilter: string }) {
-  // 含已归档班级:选中某个已毕业班级时仍可打开其各组的历史出勤;在读班级只列未隐藏的组
-  const groupsQ = useAllGroups({ includeArchived: true })
+  const groupsQ = useAllGroups()
   if (groupsQ.isLoading) return <Spinner />
-  const groups = (groupsQ.data ?? []).filter((g) =>
-    g.cohort?.is_active === false
-      ? g.cohort_id === classFilter
-      : g.is_active && (classFilter === 'all' || g.cohort_id === classFilter),
+  const groups = (groupsQ.data ?? []).filter(
+    (g) => classFilter === 'all' || g.cohort_id === classFilter,
   )
 
   return (
@@ -219,10 +216,8 @@ function FeedbackTab() {
 
 export function AdminPage() {
   const [classFilter, setClassFilter] = useState('all')
-  const classesQ = useClasses({ includeArchived: true })
+  const classesQ = useClasses() // 只含在读班级(已归档的 Batch 6 等不显示)
   const classes = classesQ.data ?? []
-  const active = classes.filter((c) => c.is_active)
-  const archived = classes.filter((c) => !c.is_active)
 
   return (
     <div className="flex flex-col gap-6">
@@ -234,14 +229,9 @@ export function AdminPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All classes</SelectItem>
-            {active.map((c) => (
+            {classes.map((c) => (
               <SelectItem key={c.id} value={c.id}>
                 {c.name}
-              </SelectItem>
-            ))}
-            {archived.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                {c.name} (archived)
               </SelectItem>
             ))}
           </SelectContent>
