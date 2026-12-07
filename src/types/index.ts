@@ -26,6 +26,7 @@ export interface Group {
   name: string
   zoom_link: string | null
   meeting_day: string | null
+  is_active: boolean // false = 隐藏(不再使用的空组;历史出勤保留)
   created_at: string
 }
 

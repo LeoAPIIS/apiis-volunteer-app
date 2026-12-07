@@ -106,11 +106,13 @@ function AssignmentsTab({ classFilter }: { classFilter: string }) {
 }
 
 function RecordsTab({ classFilter }: { classFilter: string }) {
-  // 含已归档班级:选中某个已毕业班级时仍可打开其各组的历史出勤;「All classes」只列在读班级
+  // 含已归档班级:选中某个已毕业班级时仍可打开其各组的历史出勤;在读班级只列未隐藏的组
   const groupsQ = useAllGroups({ includeArchived: true })
   if (groupsQ.isLoading) return <Spinner />
   const groups = (groupsQ.data ?? []).filter((g) =>
-    classFilter === 'all' ? g.cohort?.is_active !== false : g.cohort_id === classFilter,
+    g.cohort?.is_active === false
+      ? g.cohort_id === classFilter
+      : g.is_active && (classFilter === 'all' || g.cohort_id === classFilter),
   )
 
   return (

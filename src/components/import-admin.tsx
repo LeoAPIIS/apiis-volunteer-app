@@ -92,7 +92,10 @@ export function ImportStudents() {
       return
     }
     // 新班级(如 Batch 8)还没有小组:CSV 里出现的「Group N」若该班尚不存在,确认后自动建组
-    const toCreate = new Map<string, { cohort_id: string; name: string; meeting_day: string | null }>()
+    const toCreate = new Map<
+      string,
+      { cohort_id: string; name: string; meeting_day: string | null; is_active: true }
+    >()
     for (const row of rows) {
       const groupCell = get(row, 'group')
       if (!groupCell.trim()) continue
@@ -103,7 +106,12 @@ export function ImportStudents() {
       if (groups.some((g) => g.cohort_id === cid && g.name.toLowerCase() === want)) continue
       const clsName = classes.find((c) => c.id === cid)?.name ?? ''
       const day = clsName.match(/\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i)?.[1] ?? null
-      toCreate.set(`${cid}|${m[1]}`, { cohort_id: cid, name: `Group ${Number(m[1])}`, meeting_day: day })
+      toCreate.set(`${cid}|${m[1]}`, {
+        cohort_id: cid,
+        name: `Group ${Number(m[1])}`,
+        meeting_day: day,
+        is_active: true,
+      })
     }
     let allGroups = groups
     if (toCreate.size > 0) {
@@ -116,11 +124,15 @@ export function ImportStudents() {
         nums.sort((a, b) => a - b)
         return `• ${cls}: ${nums.length} new group(s) — Group ${nums.join(', ')}`
       })
-      if (!window.confirm(`These groups don't exist yet and will be created:\n\n${lines.join('\n')}\n\nContinue?`))
+      if (
+        !window.confirm(
+          `These groups don't exist yet (or are hidden) and will be created / re-enabled:\n\n${lines.join('\n')}\n\nContinue?`,
+        )
+      )
         return
       const { data, error } = await supabase
         .from('groups')
-        .insert([...toCreate.values()])
+        .upsert([...toCreate.values()], { onConflict: 'cohort_id,name' }) // 同名隐藏组 → 重新启用
         .select('*, cohort:cohorts(name, is_active)')
       if (error) {
         toast.error(`Failed to create groups: ${error.message}`)

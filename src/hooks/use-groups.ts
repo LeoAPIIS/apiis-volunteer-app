@@ -59,14 +59,14 @@ export function useMyGroups(volunteerId: string | undefined) {
   })
 }
 
-/** 管理员：全部小组（含 cohort/class 名）。默认只含在读班级的组;includeArchived 时含已归档班级。 */
+/** 管理员：全部小组（含 cohort/class 名）。默认只含在读班级里未隐藏的组;includeArchived 时含已归档班级与隐藏组。 */
 export function useAllGroups(opts: { includeArchived?: boolean } = {}) {
   const all = !!opts.includeArchived
   return useQuery({
     queryKey: ['all-groups', all],
     queryFn: async () => {
       const base = supabase.from('groups').select('*, cohort:cohorts!inner(name, is_active)')
-      const { data, error } = await (all ? base : base.eq('cohort.is_active', true))
+      const { data, error } = await (all ? base : base.eq('cohort.is_active', true).eq('is_active', true))
       if (error) throw error
       // 按「班级名 → 组号(数值)」排序，避免字典序的 Group 1,10,11,2…
       const rows = (data ?? []) as GroupWithCohort[]
