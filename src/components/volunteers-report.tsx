@@ -13,11 +13,11 @@ import {
 import { useAllGroups } from '@/hooks/use-groups'
 import { ImportVolunteers } from '@/components/import-admin'
 import { Spinner } from '@/components/spinner'
+import { TopScroll } from '@/components/top-scroll'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -187,8 +187,8 @@ export function VolunteersReport({ classFilter }: { classFilter: string }) {
       {rows.length === 0 ? (
         <p className="text-muted-foreground text-sm">No matching users.</p>
       ) : (
-        <div className="overflow-x-auto rounded-md border">
-          <Table>
+        <TopScroll>
+          <table className="w-full caption-bottom text-sm">
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
@@ -291,8 +291,8 @@ export function VolunteersReport({ classFilter }: { classFilter: string }) {
                 )
               })}
             </TableBody>
-          </Table>
-        </div>
+          </table>
+        </TopScroll>
       )}
 
       <p className="text-muted-foreground text-xs">
