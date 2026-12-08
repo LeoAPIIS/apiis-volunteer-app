@@ -294,12 +294,6 @@ export function VolunteersReport({ classFilter }: { classFilter: string }) {
           </table>
         </TopScroll>
       )}
-
-      <p className="text-muted-foreground text-xs">
-        Admins shown first, then A–Z by name. Only a <b>super admin</b> can import, promote/demote, or delete users —
-        admins manage assignments, attendance &amp; reports; volunteers record attendance. You can&apos;t
-        act on your own row or a super admin.
-      </p>
     </div>
   )
 }
